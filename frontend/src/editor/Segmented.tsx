@@ -34,7 +34,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, k
       const width = list.clientWidth
       const left = active.offsetLeft
       const right = width - left - active.offsetWidth
-      setClip(`inset(0 ${right}px 0 ${left}px round 0.375rem)`)
+      setClip(`inset(0 ${right}px 0 ${left}px round 0.5rem)`)
     }
     measure()
     const frame = requestAnimationFrame(() => setSettled(true))
@@ -47,10 +47,10 @@ export function Segmented<T extends string>({ options, value, onChange, label, k
     }
   }, [value, options.length])
 
-  const segment = 'flex-1 whitespace-nowrap rounded-md px-3 py-1 text-center text-[13px] font-medium'
+  const segment = 'flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-center text-[13px] font-medium'
 
   return (
-    <div className={`relative rounded-lg bg-white/[0.04] p-0.5 ring-1 ring-white/[0.06] ${className}`}>
+    <div className={`relative rounded-[0.65rem] bg-black/25 p-0.5 shadow-[inset_0_1px_2px_rgb(0_0_0/0.4)] ring-1 ring-white/[0.07] ${className}`}>
       <div
         ref={listRef}
         role={kind === 'tabs' ? 'tablist' : 'group'}
@@ -66,7 +66,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, k
             aria-selected={kind === 'tabs' ? value === option : undefined}
             aria-pressed={kind === 'toggle' ? value === option : undefined}
             onClick={() => onChange(option)}
-            className={`${segment} text-slate-400 transition-colors duration-150 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-cyan-400`}
+            className={`${segment} text-slate-400 transition-colors duration-150 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-volt-400`}
           >
             {text}
           </button>
@@ -74,7 +74,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, k
         {/* The selected look, clipped to the selected segment. */}
         <div
           aria-hidden
-          className={`${settled ? 'segmented-active' : ''} pointer-events-none absolute inset-0 flex rounded-md bg-ink-700 text-cyan-200 shadow-[var(--shadow-raised)]`}
+          className={`${settled ? 'segmented-active' : ''} pointer-events-none absolute inset-0 flex rounded-lg bg-ink-600 text-volt-200 shadow-[var(--shadow-raised)]`}
           style={{ clipPath: clip ?? 'inset(0 100% 0 0)' }}
         >
           {options.map(([option, text]) => (

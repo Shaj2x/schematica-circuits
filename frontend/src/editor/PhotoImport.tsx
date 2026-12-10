@@ -10,7 +10,7 @@ const MARKS = new Set(['text', 'junction', 'crossover'])
 function detectionStyle(d: Detection): { stroke: string; label: string } {
   if (d.part_id) {
     const label = d.value_text ? `${d.part_id} ${d.value_text}` : d.part_id
-    return { stroke: d.confidence < LOW_CONFIDENCE ? '#fbbf24' : '#22d3ee', label }
+    return { stroke: d.confidence < LOW_CONFIDENCE ? '#fbbf24' : '#c2ef5a', label }
   }
   if (d.label === 'other') return { stroke: '#f87171', label: 'unsupported' }
   if (d.label === 'ground') return { stroke: '#94a3b8', label: 'ground' }
@@ -69,13 +69,14 @@ export function PhotoImport({ api, onLoad, onClose }: PhotoImportProps) {
   return (
     <section
       role="dialog"
+      aria-modal="true"
       aria-label="Circuit from a photo"
-      className="ui-enter space-y-4 rounded-xl bg-white/[0.06] p-4 shadow-[var(--shadow-card)]"
+      className="glass space-y-4 p-5"
     >
       <div className="flex flex-wrap items-center gap-3">
         <div>
-          <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-white">Circuit from a photo</h2>
-          <p className="text-xs text-slate-400">Dark pen on plain paper, photographed straight on, works best.</p>
+          <h2 className="text-lg font-semibold tracking-[-0.02em] text-white">Circuit from a photo</h2>
+          <p className="text-sm text-slate-400">Dark pen on plain paper, photographed straight on, works best.</p>
         </div>
         {preview && (
           <label className="btn btn-secondary ml-auto cursor-pointer">
@@ -100,13 +101,15 @@ export function PhotoImport({ api, onLoad, onClose }: PhotoImportProps) {
             setDragging(false)
             choose(e.dataTransfer.files[0])
           }}
-          className={`flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed px-6 py-10 text-center transition-colors duration-150 ${
-            dragging ? 'border-cyan-400 bg-cyan-400/10' : 'border-white/15 bg-white/[0.02] hover:border-white/25'
+          className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed px-6 py-14 text-center transition-[border-color,background-color,transform] duration-200 ${
+            dragging ? 'scale-[1.01] border-volt-400 bg-volt-400/10' : 'border-white/15 bg-black/20 hover:border-white/30'
           }`}
         >
-          <svg viewBox="0 0 24 24" width={28} height={28} fill="none" stroke="currentColor" strokeWidth={1.5} className="text-slate-500" aria-hidden>
+          <span className="mb-1 grid size-12 place-items-center rounded-2xl bg-volt-400/10 text-volt-300 shadow-[inset_0_0_0_1px_rgb(194_239_90/0.3)]">
+          <svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden>
             <path d="M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5M12 15V4m0 0L8 8m4-4 4 4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
+          </span>
           <span className="text-sm font-medium text-slate-200">Drop a photo here, or click to choose one</span>
           <span className="text-xs text-slate-400">PNG, JPEG or WebP, up to 15 MB</span>
           {input}
@@ -120,7 +123,7 @@ export function PhotoImport({ api, onLoad, onClose }: PhotoImportProps) {
       )}
 
       {preview && (
-        <div className="relative max-h-[28rem] overflow-auto rounded-lg bg-white/[0.05] ring-1 ring-white/[0.06]">
+        <div className="relative max-h-[28rem] overflow-auto rounded-xl bg-black/30 ring-1 ring-white/[0.08]">
           <img
             src={preview}
             alt="Uploaded circuit"
@@ -133,7 +136,7 @@ export function PhotoImport({ api, onLoad, onClose }: PhotoImportProps) {
               </div>
               <p
                 role="status"
-                className="absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-ink-950/85 px-3 py-1 text-xs font-medium text-white backdrop-blur"
+                className="glass-sm absolute top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs font-medium text-volt-200"
               >
                 Recognizing…
               </p>
@@ -244,10 +247,10 @@ export function ReviewList({
   return (
     <section
       aria-label="Check the recognized circuit"
-      className="ui-enter rounded-xl bg-amber-400/10 p-3.5 text-sm text-amber-100 shadow-[var(--shadow-card)] ring-1 ring-amber-400/25 ring-inset"
+      className="glass ui-enter p-4 text-sm text-amber-100 shadow-[var(--shadow-glass),inset_3px_0_0_rgb(251_191_36/0.8)]"
     >
       <div className="mb-1 flex items-center">
-        <h2 className="font-semibold">Check the recognized circuit</h2>
+        <h2 className="font-semibold text-amber-200">Check the recognized circuit</h2>
         <button type="button" onClick={onDismiss} className="btn ml-auto px-2.5 py-1 text-amber-100 hover:bg-amber-400/15">
           Done
         </button>

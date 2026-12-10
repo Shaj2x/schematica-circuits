@@ -1,8 +1,10 @@
+import { scaleLinear } from 'd3-scale'
 import type { Simulation } from './useSimulation'
 import type { Diagnosis } from './diagnose'
 import type { Hover } from './Canvas'
 import { formatValue } from '../units'
 import { GROUND_NODE } from '../schematic/netlist'
+import { VOLTAGE_RAMP } from './palette'
 
 interface ResultsProps {
   live: boolean
@@ -20,15 +22,17 @@ function formatMs(ms: number | undefined): string {
 /**
  * The status line and full results tables. Hover readouts on the canvas are
  * the quick way to read values; this panel lists all of them, which also
- * makes results reachable without a mouse.
+ * makes results reachable without a mouse. Each row carries a small bar:
+ * node voltages in the wire colours, currents in the spark colour, scaled
+ * to the largest, so the biggest values stand out before any are read.
  */
 export function Results({ live, simulation, diagnosis, onHover }: ResultsProps) {
   const { result, solveMs, connectivity } = simulation
 
   if (!live) {
     return (
-      <p className="text-sm leading-relaxed text-slate-400">
-        Press <b className="font-medium text-slate-200">Solve</b> to simulate. Results then update live as you edit.
+      <p className="well p-3.5 text-sm leading-relaxed text-slate-400">
+        Press <b className="font-medium text-volt-300">Solve</b> to simulate. Results then update live as you edit.
       </p>
     )
   }
@@ -50,10 +54,18 @@ export function Results({ live, simulation, diagnosis, onHover }: ResultsProps) 
   const nodes = Object.keys(node_voltages)
     .filter((n) => n !== GROUND_NODE)
     .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
+  const voltages = Object.values(node_voltages)
+  const [vLo, vHi] = [Math.min(0, ...voltages), Math.max(0, ...voltages)]
+  const vMax = Math.max(Math.abs(vLo), Math.abs(vHi)) || 1
+  const color = scaleLinear<string>()
+    .domain(VOLTAGE_RAMP.map((_, i) => vLo + ((vHi - vLo) * i) / (VOLTAGE_RAMP.length - 1)))
+    .range(VOLTAGE_RAMP as unknown as string[])
+    .clamp(true)
+  const iMax = Math.max(0, ...Object.values(branch_currents).map(Math.abs)) || 1
 
   return (
     <div className="space-y-4 text-sm">
-      <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300 ring-1 ring-emerald-400/30 ring-inset" data-testid="solve-status">
+      <p className="ui-enter inline-flex items-center gap-1.5 rounded-full bg-volt-400/10 px-2.5 py-1 text-xs font-medium text-volt-200 ring-1 ring-volt-400/30 ring-inset" data-testid="solve-status">
         <svg viewBox="0 0 12 12" width={10} height={10} fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path d="M2.5 6.5 5 9l4.5-6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -61,38 +73,44 @@ export function Results({ live, simulation, diagnosis, onHover }: ResultsProps) 
       </p>
 
       <table className="w-full">
-        <caption className="mb-1.5 text-left text-[11px] font-semibold tracking-[0.06em] text-slate-400 uppercase">Node voltages</caption>
+        <caption className="eyebrow mb-1.5 text-left">Node voltages</caption>
         <tbody>
           {nodes.map((node) => (
             <tr
               key={node}
-              className="transition-colors duration-150 hover:bg-white/[0.04] [&>*]:py-1 [&>*:first-child]:rounded-l-md [&>*:first-child]:pl-2 [&>*:last-child]:rounded-r-md [&>*:last-child]:pr-2"
+              className="row-link"
               onMouseEnter={() => onHover({ kind: 'node', node })}
               onMouseLeave={() => onHover(undefined)}
             >
-              <th scope="row" className="text-left font-normal text-slate-300">
+              <th scope="row" className="w-12 text-left font-normal text-slate-300">
                 {node}
               </th>
-              <td className="readout text-right text-white">{formatValue(node_voltages[node]!, 'V')}</td>
+              <td aria-hidden className="w-full px-2">
+                <Bar fraction={Math.abs(node_voltages[node]!) / vMax} color={color(node_voltages[node]!)} />
+              </td>
+              <td className="readout text-right whitespace-nowrap text-white">{formatValue(node_voltages[node]!, 'V')}</td>
             </tr>
           ))}
         </tbody>
       </table>
 
       <table className="w-full">
-        <caption className="mb-1.5 text-left text-[11px] font-semibold tracking-[0.06em] text-slate-400 uppercase">Branch currents</caption>
+        <caption className="eyebrow mb-1.5 text-left">Branch currents</caption>
         <tbody>
           {connectivity.netlist.components.map(({ id }) => (
             <tr
               key={id}
-              className="transition-colors duration-150 hover:bg-white/[0.04] [&>*]:py-1 [&>*:first-child]:rounded-l-md [&>*:first-child]:pl-2 [&>*:last-child]:rounded-r-md [&>*:last-child]:pr-2"
+              className="row-link"
               onMouseEnter={() => onHover({ kind: 'part', id })}
               onMouseLeave={() => onHover(undefined)}
             >
-              <th scope="row" className="text-left font-normal text-slate-300">
+              <th scope="row" className="w-12 text-left font-normal text-slate-300">
                 {id}
               </th>
-              <td className="readout text-right text-white">{formatValue(branch_currents[id]!, 'A')}</td>
+              <td aria-hidden className="w-full px-2">
+                <Bar fraction={Math.abs(branch_currents[id]!) / iMax} color="#fcd34d" />
+              </td>
+              <td className="readout text-right whitespace-nowrap text-white">{formatValue(branch_currents[id]!, 'A')}</td>
             </tr>
           ))}
         </tbody>
@@ -102,5 +120,17 @@ export function Results({ live, simulation, diagnosis, onHover }: ResultsProps) 
         arrow for current sources). Hover a row to see the direction on the circuit.
       </p>
     </div>
+  )
+}
+
+/** A thin magnitude bar that grows to its new length as values change. */
+function Bar({ fraction, color }: { fraction: number; color: string }) {
+  return (
+    <span className="block h-1 overflow-hidden rounded-full bg-white/[0.06]">
+      <span
+        className="block h-full origin-left rounded-full transition-transform duration-500 ease-[var(--ease-out)]"
+        style={{ transform: `scaleX(${Math.min(1, fraction)})`, background: color, boxShadow: `0 0 8px ${color}` }}
+      />
+    </span>
   )
 }

@@ -182,46 +182,75 @@ circuit can be wider than the default 20 × 12 grid.
 
 ## Visual design and motion
 
-The editor is a dark, full-height workspace in the manner of EDA tools: a
-tool rail, a canvas that fills the window, an inspector column, and a
-waveform drawer in transient mode. Tokens live in `src/index.css`: surface
-inks (`ink-950` to `ink-700`), three depths (card, raised, float), the cyan
-accent, and two easing curves. Shared component classes (`.panel`, `.btn`
-and variants, `.field`, `.readout`, `kbd`) sit in Tailwind's `components`
-layer, so utilities on an element still win.
+The look is an instrument at night. On a large screen the circuit is the
+whole page, like a scope display, and every control floats over it on
+glass: a top bar in three islands (identity, editing, running), a tool dock
+on the left, an inspector sheet on the right, and a waveform drawer that
+rises from the bottom in transient mode. The canvas is inset by the same
+amounts, so the circuit centres in the space the panels leave free. On a
+phone the same pieces stack in reading order and nothing scrolls sideways.
+
+Tokens live in `src/index.css`: surface inks (`ink-950` to `ink-600`), the
+accent (`volt`, an electric lime), glass and raised depths, and three
+curves (ease-out, ease-in-out, and a critically damped spring
+approximation). Shared component classes (`.glass`, `.well`, `.btn` and
+variants, `.field`, `.slider`, `.check`, `.readout`, `kbd`) sit in
+Tailwind's `components` layer, so utilities on an element still win. The
+type is Geist and Geist Mono, self-hosted through Fontsource (no font
+requests to a third party); numbers that update live use tabular figures.
+
+**One accent, kept apart from the data.** Lime marks what you act on: Solve,
+the active tool, the selection, focus rings. It was chosen to sit clear of
+every data colour (the blue voltage ramp, amber current, the four chart
+series), so chrome never reads as data.
 
 **Colour carries data, and is validated.** Waveform series use the dark
 steps of the dataviz reference palette, validated as a set against the
 chart surface (adjacent CVD ΔE ≥ 8.4, every series ≥ 3:1 contrast), and
 every line is also labelled directly. Wires are coloured by node voltage on
 a one-hue blue ramp (ordinal-validated: monotone lightness, darkest step
-5.2:1 against the canvas), with a legend whenever it is on.
+5.2:1 against the canvas), with a legend whenever it is on. Solved wires
+also carry a faint halo in their colour, so a solved circuit reads as lit
+traces. The results tables repeat the same encodings as small magnitude
+bars: voltages in the ramp, currents in the spark colour.
+
+**Glass that stays legible.** Surfaces blur what is behind them, heavier for
+bigger ones. A backdrop blur cannot see past an ancestor that also blurs, so
+popovers inside the top bar get a solid backing under their glass.
+`prefers-reduced-transparency` makes every surface solid.
 
 **The canvas frames the circuit.** Opening a circuit fits and centres the
 view on it (`fitView`); while editing the view only grows (`growView`), so
-nothing shifts under the pointer.
+nothing shifts under the pointer. The grid fades towards its edges (an SVG
+radial mask), so it dissolves into the page instead of ending at a line.
 
 Motion is used only where it has a job:
 
 | What | Purpose | How |
 |------|---------|-----|
-| Current flow | Explanation: where current goes, and how much | Dots march along each wire segment in the direction of conventional current, at a speed ∝ √(I / I_peak). Segment currents come from `wireCurrents` (KCL on a spanning tree of each wire island). Linear, constant motion. In transient mode the peak is over the whole run, so dots slow as a capacitor charges |
-| Button press | Feedback | `scale(0.97)`, 160 ms, strong ease-out, on `:active` |
-| DC/Transient, sidebar tabs | State indication | `Segmented`: a clipped copy slides between segments (`clip-path`, 250 ms ease-in-out) |
-| Panels, answers, errors | Preventing a jarring change | `@starting-style`: fade and rise 6 px, 220 ms |
+| Current flow | Explanation: where current goes, and how much | Sparks (a bright core over a soft halo) march along each wire segment in the direction of conventional current, at a speed ∝ √(I / I_peak). Segment currents come from `wireCurrents` (KCL on a spanning tree of each wire island). Linear, constant motion. In transient mode the peak is over the whole run, so sparks slow as a capacitor charges |
+| First load | Orientation | Each glass surface materializes (scale, blur and fade together), 60 ms after the last |
+| Button press | Feedback | `scale(0.96)`, 160 ms, strong ease-out, on `:active` |
+| Active tool | State indication | A lit plate slides to the tool, 220 ms, no overshoot; it starts from wherever it is, so a run of key presses just redirects it |
+| DC/Transient, sidebar tabs | State indication | `Segmented`: a clipped copy slides between segments (`clip-path`, 280 ms) |
+| Library popover | Spatial continuity | Grows out of the button that opened it (`transform-origin`), 220 ms |
+| Photo import | Focus | A modal sheet rises over a dimmed, blurred canvas |
+| Waveform drawer | Spatial continuity | Rises from the bottom edge it lives on; the canvas inset follows it |
+| Live indicator | Status | One slow pulse ring while the solver is running |
+| Slider value | Feedback | The value flashes the accent as it changes, then settles |
+| Panels, answers, errors | Preventing a jarring change | `@starting-style`: fade and rise 6 px |
 | Explanation steps | Continuity for a list the user asked for | 40 ms stagger, capped at 200 ms |
-| Tool rail labels | Feedback | CSS tooltip after a 350 ms hover delay, so sweeping across the rail doesn't flash labels |
-| Selection | State indication | A cyan glow (`drop-shadow`) on the selected element |
+| Dock labels | Feedback | CSS tooltip after a 350 ms hover delay, so sweeping across the dock doesn't flash labels |
+| Selection | State indication | A lime glow (`drop-shadow`) on the selected element |
 | Photo recognition | Status, then delight on a rare event | A scan beam while waiting; detections appear one by one |
 
-**Deliberately not animated:** tool switching, part placement and dragging
-(the part tracks the pointer 1:1, snapping to the grid). They happen many
-times a minute, often from the keyboard. Values in the tables don't animate
-either, because they are being read.
+**Deliberately not animated:** part placement and dragging (the part tracks
+the pointer 1:1, snapping to the grid). Values in the tables don't animate
+either, because they are being read; only their bars ease to new lengths.
 
-Every animation uses `transform`, `opacity`, `clip-path` or
-`stroke-dashoffset`. Under `prefers-reduced-motion: reduce` the flowing dots
-are hidden (the hover arrows still show direction), movement is dropped and
+Every animation uses `transform`, `opacity`, `filter`, `clip-path` or
+`stroke-dashoffset`. Under `prefers-reduced-motion: reduce` the sparks are
+hidden (the hover arrows still show direction), movement is dropped and
 fades are kept.
 
 ## Editing

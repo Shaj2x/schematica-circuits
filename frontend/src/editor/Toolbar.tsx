@@ -1,48 +1,78 @@
-import { type Dispatch, Fragment } from 'react'
+import { type Dispatch, Fragment, useLayoutEffect, useRef, useState } from 'react'
 import type { EditorAction, Tool } from '../schematic/editor'
 import { GroundSymbol, PartBody } from './symbols'
 import { TOOLS } from './tools'
 
-interface ToolRailProps {
+interface ToolDockProps {
   tool: Tool
   dispatch: Dispatch<EditorAction>
   hasSelection: boolean
 }
 
 /**
- * The vertical tool palette. Tool changes are instant: they are mostly made
- * from the keyboard, many times a minute, and a sliding highlight would
- * only lag. Each tool's name and shortcut show in a delayed tooltip.
+ * The tool palette: a glass dock on the left edge (a row on small screens).
+ * A lit plate slides to the active tool. It is quick (about 200 ms, no
+ * overshoot), because tools change many times a minute, mostly from the
+ * keyboard; it starts from wherever it is, so a fast run of key presses
+ * just redirects it. Each tool's name and shortcut show in a delayed tooltip.
  */
-export function ToolRail({ tool, dispatch, hasSelection }: ToolRailProps) {
+export function ToolDock({ tool, dispatch, hasSelection }: ToolDockProps) {
+  const dock = useRef<HTMLDivElement>(null)
+  const [plate, setPlate] = useState<{ x: number; y: number }>()
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const active = dock.current?.querySelector<HTMLElement>(`[data-tool="${tool}"]`)
+      if (active) setPlate({ x: active.offsetLeft, y: active.offsetTop })
+    }
+    measure()
+    // The dock turns from a row into a column at the desktop breakpoint.
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
+    if (dock.current) observer?.observe(dock.current)
+    return () => observer?.disconnect()
+  }, [tool])
+
   return (
-    <div className="panel flex shrink-0 gap-1 p-1.5 lg:flex-col" style={{ ["--canvas-bg" as string]: "transparent" }} role="toolbar" aria-label="Tools" aria-orientation="vertical">
+    <div
+      ref={dock}
+      className="glass materialize relative flex shrink-0 gap-1 overflow-x-auto p-1.5 [animation-delay:90ms] max-lg:w-fit max-lg:max-w-full lg:flex-col lg:overflow-visible"
+      style={{ ['--canvas-bg' as string]: 'transparent' }}
+      role="toolbar"
+      aria-label="Tools"
+      aria-orientation="vertical"
+    >
+      {plate && (
+        <span
+          aria-hidden
+          className="dock-plate pointer-events-none absolute top-0 left-0 size-10 rounded-[0.7rem] bg-volt-400/[0.13] shadow-[inset_0_0_0_1px_rgb(194_239_90/0.45),0_0_22px_-6px_rgb(194_239_90/0.7)]"
+          style={{ transform: `translate(${plate.x}px, ${plate.y}px)` }}
+        />
+      )}
       {TOOLS.map(({ tool: t, label, key }, i) => (
         <Fragment key={t}>
-          {(i === 2 || i === 7) && <span aria-hidden className="m-1 bg-white/[0.08] max-lg:w-px lg:h-px" />}
+          {(i === 2 || i === 7) && <span aria-hidden className="m-1 shrink-0 bg-white/[0.08] max-lg:w-px lg:h-px" />}
           <button
             type="button"
+            data-tool={t}
             aria-pressed={tool === t}
             aria-label={label}
-            data-tip={`${label}  ${key}`}
+            data-tip={`${label}   ${key}`}
             onClick={() => dispatch({ type: 'setTool', tool: t })}
-            className={`rail-tip btn btn-icon h-9 w-9 ${
-              tool === t
-                ? 'bg-cyan-400/15 text-cyan-200 shadow-[inset_0_0_0_1px_rgb(34_211_238/0.35)]'
-                : 'btn-ghost'
+            className={`dock-tip btn btn-icon relative size-10 shrink-0 rounded-[0.7rem] ${
+              tool === t ? 'text-volt-200' : 'btn-ghost'
             }`}
           >
             <ToolIcon tool={t} />
           </button>
         </Fragment>
       ))}
-      <span aria-hidden className="m-1 bg-white/[0.08] max-lg:w-px lg:h-px" />
+      <span aria-hidden className="m-1 shrink-0 bg-white/[0.08] max-lg:w-px lg:h-px" />
       <button
         type="button"
         aria-label="Rotate"
-        data-tip="Rotate  R"
+        data-tip="Rotate   R"
         onClick={() => dispatch({ type: 'rotate' })}
-        className="rail-tip btn btn-ghost btn-icon h-9 w-9"
+        className="dock-tip btn btn-ghost btn-icon size-10 shrink-0 rounded-[0.7rem]"
       >
         <svg viewBox="0 0 16 16" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden>
           <path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.4h-2.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -51,10 +81,10 @@ export function ToolRail({ tool, dispatch, hasSelection }: ToolRailProps) {
       <button
         type="button"
         aria-label="Delete selected"
-        data-tip="Delete  ⌫"
+        data-tip="Delete   ⌫"
         disabled={!hasSelection}
         onClick={() => dispatch({ type: 'deleteSelected' })}
-        className="rail-tip btn btn-ghost btn-icon h-9 w-9"
+        className="dock-tip btn btn-danger btn-icon size-10 shrink-0 rounded-[0.7rem]"
       >
         <svg viewBox="0 0 16 16" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden>
           <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" strokeLinecap="round" strokeLinejoin="round" />

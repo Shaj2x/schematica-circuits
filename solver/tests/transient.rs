@@ -245,16 +245,15 @@ fn kcl_holds_at_every_time_step() {
     ]));
     for method in [Integration::Trapezoidal, Integration::BackwardEuler] {
         let out = run(&circuit, 1e-3, 1e-6, method);
-        for k in 0..out.time.len() {
-            let i = |id: &str| out.branch_currents[id][k];
+        let series = |id: &str| &out.branch_currents[id];
+        let (r1, l1, c1, r2) = (series("R1"), series("L1"), series("C1"), series("R2"));
+        assert_eq!(r1.len(), out.time.len());
+        for (k, (((r1, l1), c1), r2)) in r1.iter().zip(l1).zip(c1).zip(r2).enumerate() {
             // Node x: in through R1, out through L1. Node y: in through L1,
             // out through C1 and R2.
+            assert!((r1 - l1).abs() < 1e-12, "{method:?} KCL at x, step {k}");
             assert!(
-                (i("R1") - i("L1")).abs() < 1e-12,
-                "{method:?} KCL at x, step {k}"
-            );
-            assert!(
-                (i("L1") - i("C1") - i("R2")).abs() < 1e-12,
+                (l1 - c1 - r2).abs() < 1e-12,
                 "{method:?} KCL at y, step {k}"
             );
         }

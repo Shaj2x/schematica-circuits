@@ -1,5 +1,5 @@
 import { scaleLinear } from 'd3-scale'
-import { type Dispatch, type PointerEvent, useMemo, useRef, useState } from 'react'
+import { type Dispatch, type PointerEvent, useId, useMemo, useRef, useState } from 'react'
 import type { EditorAction, EditorState } from '../schematic/editor'
 import { wireCurrents } from '../schematic/flow'
 import { KINDS, PART_LENGTH, type Point, pointKey } from '../schematic/model'
@@ -11,7 +11,7 @@ import { CurrentArrow, GroundSymbol, PartBody, PolarityMarks } from './symbols'
 import type { Simulation } from './useSimulation'
 import { CANVAS_BG, VOLTAGE_RAMP } from './palette'
 
-const STROKE = { error: 'stroke-red-400', selected: 'stroke-cyan-300', hover: 'stroke-amber-300' } as const
+const STROKE = { error: 'stroke-red-400', selected: 'stroke-volt-300', hover: 'stroke-white' } as const
 
 /** Gap between current-flow dots, in canvas pixels. */
 const DOT_SPACING = 18
@@ -44,6 +44,7 @@ interface CanvasProps {
 
 export function Canvas({ state, dispatch, simulation, diagnosis, solution, hover, onHover, showFlow = true, flowPeak, fitKey = 0 }: CanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null)
+  const gridFade = `grid-fade-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const [cursor, setCursor] = useState<Point>()
   const drag = useRef<{ id: string; last: Point; gesture: number }>(undefined)
   const [dragging, setDragging] = useState(false)
@@ -170,16 +171,30 @@ export function Canvas({ state, dispatch, simulation, diagnosis, solution, hover
         if (point) dispatch({ type: 'clickPoint', point })
       }}
     >
-      <rect x={(vx - 0.5) * GRID} y={(vy - 0.5) * GRID} width={(cols + 1) * GRID} height={(rows + 1) * GRID} fill="var(--canvas-bg)" />
+      {/* Transparent, so the stage's ambient light shows through; it is the
+          click target for empty grid. */}
+      <rect x={(vx - 0.5) * GRID} y={(vy - 0.5) * GRID} width={(cols + 1) * GRID} height={(rows + 1) * GRID} fill="transparent" />
 
-      {/* Grid: dots, with a slightly stronger cross every 5 units. */}
-      <g className="fill-white/[0.09]">
+      {/* The grid fades out towards its edges, so it dissolves into the page
+          instead of ending at a hard line. */}
+      <defs>
+        <radialGradient id={`${gridFade}-g`}>
+          <stop offset="0.45" stopColor="white" />
+          <stop offset="1" stopColor="white" stopOpacity="0.15" />
+        </radialGradient>
+        <mask id={gridFade} maskUnits="userSpaceOnUse">
+          <rect x={(vx - 0.5) * GRID} y={(vy - 0.5) * GRID} width={(cols + 1) * GRID} height={(rows + 1) * GRID} fill={`url(#${gridFade}-g)`} />
+        </mask>
+      </defs>
+
+      {/* Grid: dots, with a slightly stronger dot every 5 units. */}
+      <g className="fill-white/[0.11]" mask={`url(#${gridFade})`}>
         {Array.from({ length: (cols + 1) * (rows + 1) }, (_, i) => {
           const x = vx + (i % (cols + 1))
           const y = vy + Math.floor(i / (cols + 1))
           if (x < 0 || y < 0) return null
           const major = x % 5 === 0 && y % 5 === 0
-          return <circle key={i} cx={x * GRID} cy={y * GRID} r={major ? 1.8 : 1.1} className={major ? 'fill-white/20' : undefined} />
+          return <circle key={i} cx={x * GRID} cy={y * GRID} r={major ? 1.8 : 1.1} className={major ? 'fill-white/25' : undefined} />
         })}
       </g>
 
@@ -199,12 +214,16 @@ export function Canvas({ state, dispatch, simulation, diagnosis, solution, hover
             onPointerLeave={() => onHover(undefined)}
             className={tool === 'select' ? 'cursor-grab' : undefined}
           >
+            {/* Solved wires glow in their voltage colour, like a lit trace. */}
+            {!state && voltageColor?.(node) && (
+              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={voltageColor(node)} strokeWidth={10} strokeOpacity={0.13} strokeLinecap="round" />
+            )}
             <line
               x1={a.x}
               y1={a.y}
               x2={b.x}
               y2={b.y}
-              className={`${state ? STROKE[state] : 'stroke-slate-300'} transition-[stroke] duration-150 ${state === 'selected' ? 'glow' : ''}`}
+              className={`${state ? STROKE[state] : 'stroke-slate-400'} transition-[stroke] duration-300 ${state === 'selected' ? 'glow' : ''}`}
               style={state ? undefined : { stroke: voltageColor?.(node) }}
               strokeWidth={2.5}
               strokeLinecap="round"
@@ -216,18 +235,32 @@ export function Canvas({ state, dispatch, simulation, diagnosis, solution, hover
       })}
 
       {/* Current flow */}
-      <g pointerEvents="none" className="stroke-amber-300" strokeWidth={4.5} strokeLinecap="round" data-testid="current-flow">
+      <g pointerEvents="none" strokeLinecap="round" data-testid="current-flow">
         {flow.map((f, i) => (
-          <line
-            key={i}
-            x1={f.from.x}
-            y1={f.from.y}
-            x2={f.to.x}
-            y2={f.to.y}
-            className="flow-dots"
-            strokeDasharray={`0 ${DOT_SPACING}`}
-            style={{ animationDuration: `${f.seconds.toFixed(3)}s` }}
-          />
+          // A soft halo under a bright core: a spark, not a dot.
+          <g key={i}>
+            <line
+              x1={f.from.x}
+              y1={f.from.y}
+              x2={f.to.x}
+              y2={f.to.y}
+              className="flow-dots stroke-amber-300"
+              strokeOpacity={0.22}
+              strokeWidth={11}
+              strokeDasharray={`0 ${DOT_SPACING}`}
+              style={{ animationDuration: `${f.seconds.toFixed(3)}s` }}
+            />
+            <line
+              x1={f.from.x}
+              y1={f.from.y}
+              x2={f.to.x}
+              y2={f.to.y}
+              className="flow-dots stroke-amber-200"
+              strokeWidth={4.5}
+              strokeDasharray={`0 ${DOT_SPACING}`}
+              style={{ animationDuration: `${f.seconds.toFixed(3)}s` }}
+            />
+          </g>
         ))}
       </g>
 
@@ -243,7 +276,7 @@ export function Canvas({ state, dispatch, simulation, diagnosis, solution, hover
         <g
           key={ground.id}
           data-testid={`ground-${ground.id}`}
-          className={`${ground.id === selectedId ? `${STROKE.selected} glow` : 'stroke-slate-300'} ${tool === 'select' ? 'cursor-grab' : ''}`}
+          className={`${ground.id === selectedId ? `${STROKE.selected} glow` : 'stroke-slate-200'} ${tool === 'select' ? 'cursor-grab' : ''}`}
           strokeWidth={2.5}
           strokeLinecap="round"
           onPointerDown={grab(ground.id)}
@@ -303,8 +336,8 @@ export function Canvas({ state, dispatch, simulation, diagnosis, solution, hover
               dominantBaseline="middle"
               className="text-[12px]"
             >
-              <tspan className={`font-semibold ${state === 'selected' ? 'fill-cyan-200' : 'fill-slate-100'}`}>{part.id}</tspan>
-              <tspan className="readout fill-slate-400" dx={5}>
+              <tspan className={`font-semibold ${state === 'selected' ? 'fill-volt-200' : 'fill-slate-100'}`}>{part.id}</tspan>
+              <tspan className="readout fill-slate-400" dx={6}>
                 {formatValue(part.value, info.unit)}
               </tspan>
             </text>
@@ -327,14 +360,14 @@ export function Canvas({ state, dispatch, simulation, diagnosis, solution, hover
           y1={wireStart.y * GRID}
           x2={cursor.x * GRID}
           y2={cursor.y * GRID}
-          className="stroke-cyan-300"
+          className="stroke-volt-300"
           strokeWidth={2}
           strokeDasharray="6 4"
           pointerEvents="none"
         />
       )}
       {cursor && (tool === 'wire' || tool === 'ground' || placingPart) && (
-        <circle cx={cursor.x * GRID} cy={cursor.y * GRID} r={5} className="fill-cyan-300/40" pointerEvents="none" />
+        <circle cx={cursor.x * GRID} cy={cursor.y * GRID} r={5} className="fill-volt-300/40" pointerEvents="none" />
       )}
       {cursor && placingPart && (
         <g
@@ -344,7 +377,7 @@ export function Canvas({ state, dispatch, simulation, diagnosis, solution, hover
               ? { x: cursor.x + PART_LENGTH, y: cursor.y }
               : { x: cursor.x, y: cursor.y + PART_LENGTH },
           )}
-          className="stroke-cyan-300 opacity-60"
+          className="stroke-volt-300 opacity-60"
           strokeWidth={2.5}
           pointerEvents="none"
         >
@@ -352,7 +385,7 @@ export function Canvas({ state, dispatch, simulation, diagnosis, solution, hover
         </g>
       )}
       {cursor && tool === 'ground' && (
-        <g className="stroke-cyan-300 opacity-60" strokeWidth={2.5} pointerEvents="none">
+        <g className="stroke-volt-300 opacity-60" strokeWidth={2.5} pointerEvents="none">
           <GroundSymbol at={cursor} />
         </g>
       )}
@@ -435,7 +468,8 @@ function Tooltip({
   const y = Math.min(Math.max(place(at.y, direction.y, height, 10), minY), maxY)
   return (
     <g pointerEvents="none" role="tooltip" className="tooltip-pop">
-      <rect x={x} y={y} width={width} height={height} rx={7} className="fill-slate-950/90 stroke-white/15" strokeWidth={1} />
+      <rect x={x} y={y + 2} width={width} height={height} rx={9} className="fill-black/40" />
+      <rect x={x} y={y} width={width} height={height} rx={9} className="fill-ink-950/95 stroke-white/15" strokeWidth={1} />
       {lines.map((line, i) => (
         <text key={i} x={x + 8} y={y + 18 + i * 16} className="readout fill-slate-50 text-[12px]">
           {line}
