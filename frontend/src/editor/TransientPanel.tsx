@@ -50,8 +50,8 @@ export function TransientPanel(props: TransientPanelProps) {
     <div className="space-y-4 text-sm">
       <section aria-label="Transient settings" className="space-y-2">
         <div className="flex items-baseline justify-between">
-          <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-white">Transient analysis</h2>
-          <button type="button" onClick={onSuggest} className="btn btn-ghost -my-1 px-2 py-0.5 text-xs text-cyan-300">
+          <h2 className="text-lg font-semibold tracking-[-0.02em] text-white">Transient analysis</h2>
+          <button type="button" onClick={onSuggest} className="btn btn-ghost -my-1 px-2 py-0.5 text-xs text-volt-300">
             Suggest settings
           </button>
         </div>
@@ -68,7 +68,7 @@ export function TransientPanel(props: TransientPanelProps) {
           />
         </div>
         <label className="flex items-center justify-between gap-2 text-slate-300">
-          Method
+          <span className="eyebrow">Method</span>
           <select
             value={settings.method}
             onChange={(e) => onSettings({ ...settings, method: e.target.value as TransientSettings['method'] })}
@@ -78,13 +78,17 @@ export function TransientPanel(props: TransientPanelProps) {
             <option value="backward_euler">Backward Euler (1st order)</option>
           </select>
         </label>
-        <p className={steps > MAX_STEPS ? 'text-red-400' : 'text-slate-400'} data-testid="step-count">
+        <p className={`readout text-xs ${steps > MAX_STEPS ? 'text-red-400' : 'text-slate-400'}`} data-testid="step-count">
           {steps.toLocaleString()} steps{steps > MAX_STEPS ? ` (limit ${MAX_STEPS.toLocaleString()})` : ''}
           {live && result?.ok && solveMs !== undefined ? ` · solved in ${solveMs.toFixed(1)} ms` : ''}
         </p>
       </section>
 
-      {!live && <p className="text-slate-400">Press Solve to run the simulation. It re-runs live as you edit.</p>}
+      {!live && (
+        <p className="well p-3.5 text-slate-400">
+          Press <b className="font-medium text-volt-300">Solve</b> to run the simulation. It re-runs live as you edit.
+        </p>
+      )}
       {live && result && !result.ok && (
         <div role="alert" className="ui-enter rounded-lg bg-red-500/10 p-3 text-red-200 ring-1 ring-red-400/30 ring-inset">
           <p className="font-semibold">Can’t simulate this circuit</p>
@@ -103,10 +107,10 @@ export function TransientPanel(props: TransientPanelProps) {
 
       {sample && selected.length > 0 && (
         <table className="w-full" aria-label="Values at cursor">
-          <caption className="mb-1.5 text-left text-[11px] font-semibold tracking-[0.06em] text-slate-400 uppercase">
-            At t = {formatValue(sample.time, 's')}
+          <caption className="eyebrow mb-1.5 text-left">
+            At t = <span className="readout normal-case">{formatValue(sample.time, 's')}</span>
             {onResetCursor && (
-              <button type="button" onClick={onResetCursor} className="ml-2 text-xs font-medium tracking-normal text-cyan-300 normal-case hover:underline">
+              <button type="button" onClick={onResetCursor} className="ml-2 text-xs font-medium tracking-normal text-volt-300 normal-case hover:underline">
                 Show final values
               </button>
             )}
@@ -116,8 +120,8 @@ export function TransientPanel(props: TransientPanelProps) {
               const value =
                 s.kind === 'voltage' ? sample.solution.node_voltages[s.name] : sample.solution.branch_currents[s.name]
               return (
-                <tr key={signalKey(s)}>
-                  <th scope="row" className="py-1 text-left font-normal text-slate-300">
+                <tr key={signalKey(s)} className="row-link">
+                  <th scope="row" className="text-left font-normal text-slate-300">
                     {s.kind === 'voltage' ? `v(${s.name})` : `i(${s.name})`}
                   </th>
                   <td className="readout text-right text-white">
@@ -151,20 +155,25 @@ function SignalPicker({
   if (names.length === 0) return null
   return (
     <fieldset className="space-y-1">
-      <legend className="text-[11px] font-semibold tracking-[0.06em] text-slate-400 uppercase">
+      <legend className="eyebrow mb-1.5">
         {title} <span className="font-normal tracking-normal normal-case">(up to {MAX_SIGNALS_PER_CHART})</span>
       </legend>
-      <div className="flex flex-wrap gap-x-3 gap-y-1">
+      <div className="flex flex-wrap gap-1.5">
         {names.map((name) => {
           const signal = chosen.find((s) => s.name === name)
           return (
-            <label key={name} className="flex items-center gap-1.5 text-slate-200">
+            <label
+              key={name}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-full py-1 pr-2.5 pl-1.5 text-[13px] transition-colors duration-150 ${
+                signal ? 'bg-white/[0.08] text-white ring-1 ring-white/15' : 'text-slate-300 ring-1 ring-white/[0.07] hover:bg-white/[0.04]'
+              }`}
+            >
               <input
                 type="checkbox"
                 checked={signal !== undefined}
                 disabled={!signal && full}
                 onChange={() => onToggle(kind, name)}
-                className="accent-cyan-400"
+                className="check"
               />
               {signal && (
                 <svg width="12" height="4" aria-hidden="true">
@@ -201,15 +210,15 @@ function SecondsInput({ label, value, onChange }: { label: string; value: number
     if (parsed !== value) onChange(parsed)
   }
   return (
-    <label className="space-y-1 text-slate-300">
-      <span>{label}</span>
+    <label className="block space-y-1.5 text-slate-300">
+      <span className="eyebrow block">{label}</span>
       <input
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
         aria-invalid={invalid}
-        className={`field readout w-full py-1 ${invalid ? '!bg-red-500/10 ring-1 ring-red-400' : ''}`}
+        className="field readout w-full"
       />
     </label>
   )

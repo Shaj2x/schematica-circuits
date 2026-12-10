@@ -125,6 +125,7 @@ describe('Save and open', () => {
     }))
     const api = fakeApi({ saveCircuit })
     const { user } = setup(api)
+    await user.click(screen.getByRole('button', { name: 'Library' }))
     await user.type(screen.getByLabelText('Circuit name'), 'My divider')
     await user.click(screen.getByRole('button', { name: 'Save to server' }))
     expect(screen.getByRole('status').textContent).toBe('Saved “My divider”.')
@@ -155,6 +156,7 @@ describe('Save and open', () => {
       })),
     })
     const { user } = setup(api)
+    await user.click(screen.getByRole('button', { name: 'Library' }))
     const select = screen.getByLabelText('Open a saved circuit')
     await user.click(select)
     await screen.findByRole('option', { name: 'Saved one (1 parts)' })

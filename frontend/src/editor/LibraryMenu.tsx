@@ -62,19 +62,25 @@ export function LibraryMenu({ api, schematic, netlist, onOpen }: LibraryMenuProp
   }
 
   return (
-    <div className="flex items-center gap-1.5 text-sm">
-      <input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        placeholder="Circuit name"
-        aria-label="Circuit name"
-        className="field w-32 py-1"
-      />
-      <button type="button" onClick={() => save(false)} className="btn btn-dark">
-        {current ? 'Save' : 'Save to server'}
-      </button>
+    <div className="space-y-3 text-sm">
+      <div>
+        <p className="font-semibold tracking-[-0.01em] text-white">Library</p>
+        <p className="text-xs text-slate-400">Circuits saved on the server.</p>
+      </div>
+      <div className="flex gap-1.5">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Circuit name"
+          aria-label="Circuit name"
+          className="field min-w-0 flex-1"
+        />
+        <button type="button" onClick={() => save(false)} className="btn btn-primary">
+          {current ? 'Save' : 'Save to server'}
+        </button>
+      </div>
       {current && (
-        <button type="button" onClick={() => save(true)} className="btn btn-ghost">
+        <button type="button" onClick={() => save(true)} className="btn btn-secondary w-full">
           Save as new
         </button>
       )}
@@ -84,10 +90,10 @@ export function LibraryMenu({ api, schematic, netlist, onOpen }: LibraryMenuProp
         onFocus={refresh}
         onMouseDown={refresh}
         onChange={(e) => e.target.value && open(e.target.value)}
-        className="field py-1"
+        className="field w-full"
       >
         <option value="" disabled>
-          Open…
+          Open a saved circuit…
         </option>
         {saved?.map((c) => (
           <option key={c.id} value={c.id}>
@@ -97,9 +103,9 @@ export function LibraryMenu({ api, schematic, netlist, onOpen }: LibraryMenuProp
         {saved?.length === 0 && <option disabled>No saved circuits yet</option>}
       </select>
       {message && (
-        <span role="status" className="ui-enter text-xs text-slate-400">
+        <p role="status" className="ui-enter text-xs text-volt-200">
           {message}
-        </span>
+        </p>
       )}
     </div>
   )

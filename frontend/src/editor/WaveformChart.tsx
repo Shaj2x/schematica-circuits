@@ -1,6 +1,6 @@
 import { scaleLinear } from 'd3-scale'
-import { line } from 'd3-shape'
-import { type KeyboardEvent, type PointerEvent, useMemo, useRef } from 'react'
+import { area, line } from 'd3-shape'
+import { type KeyboardEvent, type PointerEvent, useId, useMemo, useRef } from 'react'
 import { formatTick, formatValue } from '../units'
 import { SERIES_COLORS } from './palette'
 import { decimate, nearestIndex } from './transient'
@@ -36,9 +36,10 @@ const MAX_POINTS = 1500
  */
 export function WaveformChart({ title, unit, time, series, cursor, onCursor }: WaveformChartProps) {
   const svgRef = useRef<SVGSVGElement>(null)
+  const fillId = `wave-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const tEnd = time.at(-1) ?? 1
 
-  const { x, y, paths } = useMemo(() => {
+  const { x, y, paths, fills } = useMemo(() => {
     const all = series.flatMap((s) => s.values)
     let [lo, hi] = [Math.min(0, ...all), Math.max(0, ...all)]
     if (hi - lo < 1e-15) [lo, hi] = [lo - 1, hi + 1]
@@ -47,8 +48,15 @@ export function WaveformChart({ title, unit, time, series, cursor, onCursor }: W
     const path = line<{ t: number; y: number }>()
       .x((d) => x(d.t))
       .y((d) => y(d.y))
-    const paths = series.map((s) => path(decimate(time, s.values, MAX_POINTS)) ?? '')
-    return { x, y, paths }
+    // A faint wash between each trace and zero, so its shape reads at a glance.
+    const fill = area<{ t: number; y: number }>()
+      .x((d) => x(d.t))
+      .y0(y(0))
+      .y1((d) => y(d.y))
+    const points = series.map((s) => decimate(time, s.values, MAX_POINTS))
+    const paths = points.map((p) => path(p) ?? '')
+    const fills = points.map((p) => fill(p) ?? '')
+    return { x, y, paths, fills }
   }, [series, time, tEnd])
 
   // End-of-line labels, nudged apart vertically so they never overlap.
@@ -94,7 +102,7 @@ export function WaveformChart({ title, unit, time, series, cursor, onCursor }: W
   return (
     <figure className="space-y-1">
       <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <span className="font-semibold text-slate-100">{title}</span>
+        <span className="eyebrow text-slate-300">{title}</span>
         {/* Legend: a short stroke of the series color keys each label. */}
         {series.map((s) => (
           <span key={s.key} className="flex items-center gap-1.5 text-slate-300">
@@ -108,7 +116,7 @@ export function WaveformChart({ title, unit, time, series, cursor, onCursor }: W
       <svg
         ref={svgRef}
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="h-auto w-full touch-none select-none rounded-md bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+        className="h-auto w-full touch-none select-none rounded-lg bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-volt-400"
         role="img"
         aria-label={`${title} versus time. Use the arrow keys to move the time cursor.`}
         tabIndex={0}
@@ -137,6 +145,17 @@ export function WaveformChart({ title, unit, time, series, cursor, onCursor }: W
           ))}
         </g>
 
+        <defs>
+          {series.map((s) => (
+            <linearGradient key={s.key} id={`${fillId}-${s.slot}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={SERIES_COLORS[s.slot]} stopOpacity={0.22} />
+              <stop offset="1" stopColor={SERIES_COLORS[s.slot]} stopOpacity={0} />
+            </linearGradient>
+          ))}
+        </defs>
+        {series.map((s, i) => (
+          <path key={`${s.key}-fill`} d={fills[i]} fill={`url(#${fillId}-${s.slot})`} stroke="none" pointerEvents="none" />
+        ))}
         {series.map((s, i) => (
           <path
             key={s.key}
@@ -190,12 +209,12 @@ function Crosshair({
   const boxX = x + 10 + boxWidth > WIDTH - MARGIN.right ? x - 10 - boxWidth : x + 10
   return (
     <g pointerEvents="none" data-testid="chart-crosshair">
-      <line x1={x} x2={x} y1={MARGIN.top} y2={HEIGHT - MARGIN.bottom} stroke="#64748b" strokeWidth={1} />
+      <line x1={x} x2={x} y1={MARGIN.top} y2={HEIGHT - MARGIN.bottom} stroke="#c2ef5a" strokeOpacity={0.55} strokeWidth={1} strokeDasharray="3 3" />
       {dots.map((d) => (
         // A 2 px surface ring keeps overlapping markers distinct.
         <circle key={d.key} cx={x} cy={d.cy} r={4} fill={SERIES_COLORS[d.slot]} stroke="#0f1626" strokeWidth={2} />
       ))}
-      <rect x={boxX} y={MARGIN.top} width={boxWidth} height={boxHeight} rx={6} fill="#020617" fillOpacity={0.94} stroke="rgb(255 255 255 / 0.12)" />
+      <rect x={boxX} y={MARGIN.top} width={boxWidth} height={boxHeight} rx={9} fill="#05070c" fillOpacity={0.94} stroke="rgb(255 255 255 / 0.12)" />
       <text x={boxX + 8} y={MARGIN.top + 15} className="fill-slate-300 text-[11px]">
         t = {formatValue(time, 's')}
       </text>
